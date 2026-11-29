@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TV Cinema - Trải nghiệm Rạp Phim TV</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+</head>
+<body class="tv-body">
+  <div id="app" class="tv-shell sidebar-collapsed">
+    <!-- SIDEBAR TỰ THU GỌN KHI VÀO LƯỚI PHIM -->
+    <aside id="sidebar" class="sidebar" data-zone="sidebar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
+            <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm6 4.5v7l6-3.5-6-3.5z"/>
+          </svg>
+        </span>
+        <span class="brand-text">TV CINEMA</span>
+      </div>
+
+      <nav class="sidebar-menu" aria-label="Menu chính">
+        <button type="button" class="tv-focusable nav-item active" data-nav="catalog">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="2" y="3" width="20" height="18" rx="2.5"/>
+              <line x1="7" y1="3" x2="7" y2="21"/>
+              <line x1="17" y1="3" x2="17" y2="21"/>
+              <line x1="2" y1="9" x2="7" y2="9"/>
+              <line x1="2" y1="15" x2="7" y2="15"/>
+              <line x1="17" y1="9" x2="22" y2="9"/>
+              <line x1="17" y1="15" x2="22" y2="15"/>
+            </svg>
+          </span>
+          <span class="nav-label">Danh sách phim</span>
+        </button>
+
+        <button type="button" class="tv-focusable nav-item" data-nav="search">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7.5"/>
+              <line x1="16.65" y1="16.65" x2="21" y2="21"/>
+            </svg>
+          </span>
+          <span class="nav-label">Tìm kiếm</span>
+        </button>
+
+        <button type="button" class="tv-focusable nav-item" data-nav="continue">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9"/>
+              <polyline points="12 7 12 12 15.5 14"/>
+            </svg>
+          </span>
+          <span class="nav-label">Xem tiếp</span>
+        </button>
+
+        <button type="button" class="tv-focusable nav-item" data-nav="source">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <ellipse cx="12" cy="5" rx="8" ry="3"/>
+              <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>
+              <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>
+            </svg>
+          </span>
+          <span class="nav-label">Nguồn API</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-hint">
+        <span class="hint-key">▲▼◄►</span>
+        <span class="nav-label">Di chuyển • OK • Back</span>
+      </div>
+    </aside>
+
+    <!-- NỘI DUNG CHÍNH -->
+    <main id="main-content" class="main-content" data-zone="content">
+      <!-- VIEW 1: DANH SÁCH PHIM + BỘ LỌC REMOTE + SPOTLIGHT -->
+      <section id="view-catalog" class="view active">
+        <header class="top-bar">
+          <div class="top-title-group">
+            <h1 id="page-heading" class="page-heading">Danh sách phim</h1>
+            <span id="active-source-badge" class="source-badge">KKPhim</span>
+          </div>
+          <div class="top-pager">
+            <button type="button" id="btn-prev-top" class="tv-focusable btn-pill" data-action="prev-page">◄ Trang trước</button>
+            <span id="page-indicator-top" class="page-indicator">Trang 1</span>
+            <button type="button" id="btn-next-top" class="tv-focusable btn-pill btn-primary" data-action="next-page">Trang tiếp ►</button>
+          </div>
+        </header>
+
+        <!-- BỘ LỌC THÂN THIỆN REMOTE (KHÔNG DÙNG <select> GÂY KẸT FOCUS) -->
+        <div id="filter-bar" class="filter-bar" data-zone="filters">
+          <div class="filter-group">
+            <button type="button" class="tv-focusable chip active" data-filter-type="type" data-filter-val="all">Tất cả</button>
+            <button type="button" class="tv-focusable chip" data-filter-type="type" data-filter-val="single">Phim lẻ</button>
+            <button type="button" class="tv-focusable chip" data-filter-type="type" data-filter-val="series">Phim bộ</button>
+            <button type="button" class="tv-focusable chip" data-filter-type="type" data-filter-val="hoat-hinh">Hoạt hình</button>
+          </div>
+
+          <div class="filter-divider"></div>
+
+          <div class="filter-group">
+            <button type="button" id="btn-filter-genre" class="tv-focusable filter-trigger" data-picker="genre">
+              <span class="trigger-label">Thể loại:</span>
+              <span id="label-filter-genre" class="trigger-value">Tất cả</span>
+              <span class="trigger-caret">▾</span>
+            </button>
+
+            <button type="button" id="btn-filter-country" class="tv-focusable filter-trigger" data-picker="country">
+              <span class="trigger-label">Quốc gia:</span>
+              <span id="label-filter-country" class="trigger-value">Tất cả</span>
+              <span class="trigger-caret">▾</span>
+            </button>
+
+            <button type="button" id="btn-filter-year" class="tv-focusable filter-trigger" data-picker="year">
+              <span class="trigger-label">Năm:</span>
+              <span id="label-filter-year" class="trigger-value">Tất cả</span>
+              <span class="trigger-caret">▾</span>
+            </button>
+
+            <button type="button" id="btn-reset-filter" class="tv-focusable btn-pill btn-ghost">Đặt lại</button>
+          </div>
+        </div>
+
+        <!-- LIVE SPOTLIGHT PREVIEW: CẬP NHẬT KHI DI CHUYỂN QUA TỪNG POSTER -->
+        <div id="spotlight-bar" class="spotlight-bar">
+          <div class="spotlight-info">
+            <div class="spotlight-title-row">
+              <h2 id="spotlight-title" class="spotlight-title">Chọn một bộ phim để xem chi tiết</h2>
+              <span id="spotlight-origin" class="spotlight-origin"></span>
+            </div>
+            <div id="spotlight-meta" class="spotlight-meta">Dùng phím mũi tên ◄ ► ▲ ▼ để duyệt phim, bấm OK để mở</div>
+          </div>
+          <div class="spotlight-cta">
+            <span class="ok-badge">OK</span>
+            <span>Xem chi tiết</span>
+          </div>
+        </div>
+
+        <div id="status-banner" class="status-banner hidden"></div>
+
+        <!-- LƯỚI PHIM -->
+        <div id="movie-grid" class="movie-grid" data-zone="grid"></div>
+
+        <!-- CHUYỂN TRANG CUỐI DANH SÁCH -->
+        <footer class="bottom-pager">
+          <button type="button" id="btn-prev-bottom" class="tv-focusable btn-pill btn-lg" data-action="prev-page">◄ Trang trước</button>
+          <span id="page-indicator-bottom" class="page-indicator lg">Trang 1</span>
+          <button type="button" id="btn-next-bottom" class="tv-focusable btn-pill btn-primary btn-lg" data-action="next-page">Trang tiếp theo ►</button>
+        </footer>
+      </section>
+
+      <!-- VIEW 2: TÌM KIẾM -->
+      <section id="view-search" class="view">
+        <header class="top-bar">
+          <div class="top-title-group">
+            <h1 class="page-heading">Tìm kiếm phim</h1>
+            <span id="search-source-badge" class="source-badge">KKPhim</span>
+          </div>
+        </header>
+
+        <div class="search-box-row">
+          <input id="search-input" type="text" class="tv-focusable search-input" placeholder="Nhập tên phim, diễn viên rồi bấm Tìm..." />
+          <button type="button" id="btn-search-go" class="tv-focusable btn-pill btn-primary btn-lg">Tìm ngay</button>
+          <button type="button" id="btn-search-clear" class="tv-focusable btn-pill btn-lg">Xóa</button>
+        </div>
+
+        <!-- TỪ KHÓA GẦN ĐÂY & GỢI Ý NHANH CHO REMOTE -->
+        <div class="search-helpers">
+          <div id="recent-searches-block" class="helper-row hidden">
+            <span class="helper-label">Tìm gần đây:</span>
+            <div id="recent-searches-list" class="helper-chips"></div>
+          </div>
+          <div class="helper-row">
+            <span class="helper-label">Gợi ý nhanh:</span>
+            <div id="quick-search-list" class="helper-chips"></div>
+          </div>
+        </div>
+
+        <div id="search-status" class="status-banner hidden"></div>
+        <div id="search-grid" class="movie-grid" data-zone="search-grid"></div>
+      </section>
+
+      <!-- VIEW 3: XEM TIẾP -->
+      <section id="view-continue" class="view">
+        <header class="top-bar">
+          <h1 class="page-heading">Tiếp tục xem</h1>
+          <button type="button" id="btn-clear-history" class="tv-focusable btn-pill btn-ghost">Xóa toàn bộ lịch sử</button>
+        </header>
+        <div id="continue-status" class="status-banner hidden"></div>
+        <div id="continue-grid" class="movie-grid" data-zone="continue-grid"></div>
+      </section>
+
+      <!-- VIEW 4: CHỌN NGUỒN API -->
+      <section id="view-source" class="view">
+        <header class="top-bar">
+          <h1 class="page-heading">Chọn nguồn API phim</h1>
+        </header>
+        <p class="hint-text">Chọn nguồn dữ liệu ổn định nhất cho TV của bạn. Ứng dụng sẽ tự động lưu lựa chọn này.</p>
+        <div id="source-list" class="source-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: BỘ LỌC LƯỚI THÂN THIỆN REMOTE -->
+  <div id="filter-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card filter-modal-card">
+      <div class="detail-top-row">
+        <h2 id="filter-modal-title" class="detail-title">Chọn thể loại</h2>
+        <button type="button" id="btn-close-filter" class="tv-focusable btn-pill">✕ Đóng (Back)</button>
+      </div>
+      <div id="filter-modal-grid" class="filter-modal-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CHI TIẾT PHIM -->
+  <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card detail-card">
+      <div class="detail-header">
+        <img id="detail-poster" class="detail-poster" src="" alt="" />
+        <div class="detail-meta">
+          <div class="detail-top-row">
+            <div>
+              <h2 id="detail-title" class="detail-title"></h2>
+              <div id="detail-origin-title" class="detail-origin-title"></div>
+            </div>
+            <button type="button" id="btn-close-detail" class="tv-focusable btn-pill">✕ Đóng (Back)</button>
+          </div>
+
+          <div id="detail-tags" class="detail-tags"></div>
+
+          <!-- NÚT TIẾP TỤC XEM NHANH NẾU PHIM ĐANG XEM DỞ -->
+          <div id="detail-resume-row" class="detail-resume-row hidden">
+            <button type="button" id="btn-detail-resume" class="tv-focusable btn-pill btn-primary btn-lg">
+              ▶ Tiếp tục xem
+            </button>
+          </div>
+
+          <!-- TÓM TẮT NỘI DUNG (BẤM OK ĐỂ MỞ CHỮ LỚN) -->
+          <div id="detail-desc-box" class="tv-focusable detail-desc-box" tabindex="0">
+            <p id="detail-desc" class="detail-desc"></p>
+            <span class="desc-tip">Bấm OK để đọc toàn màn hình nội dung phim</span>
+          </div>
+
+          <div class="detail-server-wrap">
+            <span class="filter-label">Máy chủ phát:</span>
+            <div id="detail-servers" class="detail-servers"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-episodes-section">
+        <h3 class="section-subtitle">Danh sách tập</h3>
+        <div id="detail-episodes" class="episode-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ĐỌC NỘI DUNG PHIM CHỮ LỚN -->
+  <div id="synopsis-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card synopsis-card">
+      <div class="synopsis-header">
+        <h2 id="synopsis-title" class="synopsis-title">Nội dung phim</h2>
+        <button type="button" id="btn-close-synopsis" class="tv-focusable btn-pill btn-primary">Đóng nội dung</button>
+      </div>
+      <div id="synopsis-scroll" class="tv-focusable synopsis-scroll" tabindex="0">
+        <p id="synopsis-body" class="synopsis-body"></p>
+      </div>
+      <p class="hint-text">Dùng phím Lên ▲ / Xuống ▼ trên remote để cuộn đọc, bấm Back hoặc Đóng để quay lại.</p>
+    </div>
+  </div>
+
+  <!-- TRÌNH PHÁT VIDEO CHUẨN TV -->
+  <div id="player-overlay" class="player-overlay hidden">
+    <video id="video-element" class="video-element" playsinline autoplay></video>
+    <iframe id="embed-iframe" class="embed-iframe hidden" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+
+    <!-- THÔNG BÁO TUA NHANH / KHÔI PHỤC MỐC XEM -->
+    <div id="player-toast" class="player-toast hidden"></div>
+
+    <!-- THÔNG BÁO LỖI STREAM + ĐỔI SERVER NHANH -->
+    <div id="player-error-box" class="player-error-box hidden">
+      <h3 id="player-error-title">Không phát được nguồn video này</h3>
+      <p id="player-error-msg">Máy chủ hiện tại đang quá tải hoặc không hỗ trợ định dạng trên TV.</p>
+      <div class="player-error-actions">
+        <button type="button" id="btn-player-retry" class="tv-focusable btn-pill btn-primary">↻ Thử lại</button>
+        <button type="button" id="btn-player-switch-srv" class="tv-focusable btn-pill">⇄ Đổi Server khác</button>
+        <button type="button" id="btn-player-err-back" class="tv-focusable btn-pill">◄ Quay lại</button>
+      </div>
+    </div>
+
+    <!-- GỢI Ý CHUYỂN TẬP TIẾP THEO Ở CUỐI TẬP -->
+    <div id="player-next-prompt" class="player-next-prompt hidden">
+      <div class="next-prompt-info">
+        <span class="next-prompt-label">Sắp hết tập hiện tại</span>
+        <strong id="next-prompt-title" class="next-prompt-title">Tập tiếp theo</strong>
+      </div>
+      <div class="next-prompt-actions">
+        <button type="button" id="btn-auto-next-now" class="tv-focusable btn-pill btn-primary">Phát ngay</button>
+        <button type="button" id="btn-auto-next-cancel" class="tv-focusable btn-pill">Ở lại</button>
+      </div>
+    </div>
+
+    <!-- THANH ĐIỀU KHIỂN OSD TỰ ẨN -->
+    <div id="player-osd" class="player-osd">
+      <div class="osd-top">
+        <div class="osd-title-block">
+          <div id="osd-movie-title" class="osd-title"></div>
+          <div id="osd-episode-label" class="osd-subtitle"></div>
+        </div>
+        <div class="osd-top-right">
+          <span id="osd-clock" class="osd-clock"></span>
+          <button type="button" id="osd-back" class="tv-focusable btn-pill">◄ Quay lại (Back)</button>
+        </div>
+      </div>
+
+      <div class="osd-bottom">
+        <!-- THANH TIẾN TRÌNH TUA TRỰC QUAN -->
+        <div id="osd-timeline-row" class="osd-timeline-row">
+          <span id="osd-time-current" class="osd-time">00:00</span>
+          <div id="osd-progress-wrap" class="tv-focusable osd-progress-wrap" tabindex="0" aria-label="Thanh thời gian phát">
+            <div class="osd-progress-track">
+              <div id="osd-progress-buffered" class="osd-progress-buffered"></div>
+              <div id="osd-progress-fill" class="osd-progress-fill"></div>
+            </div>
+          </div>
+          <span id="osd-time-total" class="osd-time">00:00</span>
+        </div>
+
+        <!-- NÚT ĐIỀU KHIỂN CHÍNH -->
+        <div class="osd-controls-row">
+          <div class="osd-controls">
+            <button type="button" id="osd-rewind" class="tv-focusable btn-pill">⏪ -15s</button>
+            <button type="button" id="osd-playpause" class="tv-focusable btn-pill btn-primary">⏸ Tạm dừng</button>
+            <button type="button" id="osd-forward" class="tv-focusable btn-pill">⏩ +15s</button>
+            <button type="button" id="osd-prev-ep" class="tv-focusable btn-pill">⏮ Tập trước</button>
+            <button type="button" id="osd-next-ep" class="tv-focusable btn-pill">Tập tiếp ⏭</button>
+          </div>
+
+          <!-- CHUYỂN SERVER NGAY TRONG PLAYER -->
+          <div id="osd-server-strip" class="osd-server-strip"></div>
+        </div>
+
+        <!-- DẢI CHỌN TẬP NHANH -->
+        <div id="osd-ep-strip" class="osd-ep-strip"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
