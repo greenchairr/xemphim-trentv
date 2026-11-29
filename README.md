@@ -23,3 +23,5 @@ cd tv-cinema-app
 python -m http.server 8080
 ```
 Mở `http://localhost:8080` và điều khiển bằng bàn phím: `▲ ▼ ◄ ►` (D-Pad), `Enter` (OK), `Backspace` / `Esc` (Back), `Space` (Play/Pause).
+
+Link: https://greenchairr.github.io/xemphim-trentv/
