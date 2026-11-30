@@ -6,12 +6,12 @@
   --text-main: #f4f7fc;
   --text-muted: #98a4bc;
   --accent: #f5c518;
-  --accent-glow: rgba(245, 197, 24, 0.32);
+  --accent-glow: rgba(245, 197, 24, 0.34);
   --accent-text: #101319;
   --danger: #ef4444;
-  --border: rgba(255, 255, 255, 0.09);
-  --sidebar-w: 240px;
-  --sidebar-collapsed-w: 78px;
+  --border: rgba(255, 255, 255, 0.1);
+  --sidebar-w: 248px;
+  --sidebar-collapsed-w: 80px;
   --safe-x: 38px;
   --safe-y: 26px;
 }
@@ -37,7 +37,7 @@ html, body {
   display: none !important;
 }
 
-/* TRẠNG THÁI FOCUS NỔI BẬT CHO REMOTE TV (10-FOOT UI) */
+/* TRẠNG THÁI FOCUS NỔI BẬT CHO CẢ D-PAD LẪN CON TRỎ ẢO TV */
 .tv-focusable {
   scroll-margin-top: 120px;
   scroll-margin-bottom: 120px;
@@ -121,7 +121,7 @@ html, body {
 .sidebar-menu {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
 }
 
@@ -130,6 +130,7 @@ html, body {
   align-items: center;
   gap: 14px;
   width: 100%;
+  min-height: 54px;
   padding: 14px;
   border-radius: 14px;
   border: 1px solid transparent;
@@ -183,7 +184,7 @@ html, body {
 /* MAIN CONTENT VỚI VÙNG AN TOÀN OVERSCAN */
 .main-content {
   flex: 1;
-  padding: var(--safe-y) var(--safe-x) 56px;
+  padding: var(--safe-y) var(--safe-x) 64px;
   min-width: 0;
 }
 
@@ -220,7 +221,7 @@ html, body {
   background: rgba(245, 197, 24, 0.16);
   border: 1px solid rgba(245, 197, 24, 0.35);
   color: var(--accent);
-  padding: 5px 14px;
+  padding: 6px 14px;
   border-radius: 999px;
   font-size: 0.88rem;
   font-weight: 700;
@@ -231,10 +232,11 @@ html, body {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .bottom-pager {
-  margin-top: 32px;
+  margin-top: 34px;
   justify-content: center;
 }
 
@@ -249,22 +251,30 @@ html, body {
   color: var(--text-main);
 }
 
-/* NÚT BẤM */
+/* NÚT BẤM LỚN, DỄ CHỌN BẰNG CON TRỎ ẢO REMOTE ĐỜI CŨ */
 .btn-pill {
-  padding: 11px 20px;
+  min-height: 46px;
+  padding: 11px 22px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .btn-pill.btn-lg {
-  padding: 14px 28px;
-  font-size: 1.05rem;
+  min-height: 54px;
+  padding: 14px 30px;
+  font-size: 1.06rem;
+}
+
+.btn-pill.btn-osd {
+  min-height: 52px;
+  padding: 12px 22px;
+  font-size: 1rem;
 }
 
 .btn-pill.btn-primary {
@@ -276,6 +286,11 @@ html, body {
 .btn-pill.btn-ghost {
   background: transparent;
   color: var(--text-muted);
+}
+
+.btn-fs.is-fullscreen {
+  border-color: rgba(245, 197, 24, 0.55);
+  color: var(--accent);
 }
 
 /* BỘ LỌC THÂN THIỆN REMOTE */
@@ -311,12 +326,13 @@ html, body {
 }
 
 .chip {
-  padding: 9px 16px;
+  min-height: 44px;
+  padding: 9px 18px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -331,12 +347,13 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 16px;
+  min-height: 44px;
+  padding: 9px 18px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -446,11 +463,11 @@ html, body {
   color: #fca5a5;
 }
 
-/* LƯỚI PHIM */
+/* LƯỚI PHIM THOÁNG, THẺ LỚN DỄ BẤM */
 .movie-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 22px;
+  gap: 24px;
 }
 
 @media (max-width: 1360px) {
@@ -496,12 +513,12 @@ html, body {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: rgba(9, 12, 18, 0.84);
+  background: rgba(9, 12, 18, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: var(--accent);
   font-size: 0.78rem;
   font-weight: 800;
-  padding: 3px 9px;
+  padding: 4px 9px;
   border-radius: 8px;
 }
 
@@ -510,7 +527,7 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 6px;
+  height: 7px;
   background: rgba(255, 255, 255, 0.22);
 }
 
@@ -520,7 +537,7 @@ html, body {
 }
 
 .movie-info {
-  padding: 13px 14px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -528,7 +545,7 @@ html, body {
 }
 
 .movie-title {
-  font-size: 1rem;
+  font-size: 1.02rem;
   font-weight: 700;
   line-height: 1.32;
   display: -webkit-box;
@@ -539,7 +556,7 @@ html, body {
 
 .movie-sub {
   margin-top: auto;
-  font-size: 0.85rem;
+  font-size: 0.86rem;
   color: var(--text-muted);
   display: flex;
   justify-content: space-between;
@@ -595,7 +612,8 @@ html, body {
 .search-input {
   flex: 1;
   min-width: 280px;
-  padding: 15px 20px;
+  min-height: 54px;
+  padding: 14px 20px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--bg-card);
@@ -631,7 +649,7 @@ html, body {
 .helper-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
 
 /* NGUỒN API */
@@ -646,7 +664,7 @@ html, body {
   background: var(--bg-card);
   border: 2px solid var(--border);
   border-radius: 18px;
-  padding: 22px;
+  padding: 24px;
   cursor: pointer;
   text-align: left;
   color: var(--text-main);
@@ -705,7 +723,7 @@ html, body {
 .filter-modal-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
   margin-top: 18px;
 }
 
@@ -716,12 +734,13 @@ html, body {
 }
 
 .filter-option-btn {
-  padding: 14px 16px;
+  min-height: 52px;
+  padding: 14px 18px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 700;
   text-align: left;
   cursor: pointer;
@@ -841,17 +860,18 @@ html, body {
 
 .episode-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 12px;
 }
 
 .ep-btn {
-  padding: 11px 14px;
-  border-radius: 11px;
+  min-height: 48px;
+  padding: 11px 16px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-main);
-  font-size: 0.94rem;
+  font-size: 0.96rem;
   font-weight: 700;
   cursor: pointer;
   text-align: center;
@@ -914,15 +934,16 @@ html, body {
   top: 34px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(15, 20, 31, 0.92);
+  background: rgba(15, 20, 31, 0.94);
   border: 1px solid rgba(245, 197, 24, 0.55);
   color: var(--accent);
-  padding: 12px 24px;
+  padding: 12px 26px;
   border-radius: 999px;
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   font-weight: 800;
   z-index: 120;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
 }
 
 .player-error-box {
@@ -934,7 +955,7 @@ html, body {
   border: 1px solid rgba(239, 68, 68, 0.55);
   border-radius: 20px;
   padding: 28px 32px;
-  max-width: 540px;
+  max-width: 560px;
   width: 90%;
   text-align: center;
   z-index: 125;
@@ -962,8 +983,8 @@ html, body {
 .player-next-prompt {
   position: fixed;
   right: var(--safe-x);
-  bottom: 170px;
-  background: rgba(17, 22, 34, 0.95);
+  bottom: 185px;
+  background: rgba(17, 22, 34, 0.96);
   border: 2px solid var(--accent);
   border-radius: 18px;
   padding: 16px 20px;
@@ -1005,9 +1026,9 @@ html, body {
   background: linear-gradient(
     to bottom,
     rgba(0, 0, 0, 0.84) 0%,
-    rgba(0, 0, 0, 0.12) 32%,
-    rgba(0, 0, 0, 0.12) 60%,
-    rgba(0, 0, 0, 0.9) 100%
+    rgba(0, 0, 0, 0.08) 30%,
+    rgba(0, 0, 0, 0.08) 58%,
+    rgba(0, 0, 0, 0.92) 100%
   );
   opacity: 1;
   transition: opacity 0.25s ease;
@@ -1029,7 +1050,8 @@ html, body {
 .osd-top-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .osd-clock {
@@ -1055,7 +1077,7 @@ html, body {
   gap: 14px;
 }
 
-/* THANH TIẾN TRÌNH TUA TRỰC QUAN */
+/* THANH TIẾN TRÌNH LỚN, DỄ BẤM BẰNG CON TRỎ ẢO */
 .osd-timeline-row {
   display: flex;
   align-items: center;
@@ -1063,11 +1085,11 @@ html, body {
 }
 
 .osd-time {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-main);
-  min-width: 64px;
+  min-width: 68px;
 }
 
 .osd-time:last-child {
@@ -1076,16 +1098,16 @@ html, body {
 
 .osd-progress-wrap {
   flex: 1;
-  padding: 10px 6px;
+  padding: 14px 8px;
   border-radius: 999px;
   cursor: pointer;
 }
 
 .osd-progress-track {
   position: relative;
-  height: 10px;
+  height: 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
   overflow: hidden;
 }
 
@@ -1093,7 +1115,7 @@ html, body {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0%;
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.36);
 }
 
 .osd-progress-fill {
@@ -1125,7 +1147,7 @@ html, body {
 
 .osd-ep-strip {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   overflow-x: auto;
   padding: 6px 4px;
 }
