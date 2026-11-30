@@ -22,6 +22,9 @@ import {
   getFocusableElements,
   pushFocus,
   popFocus,
+  isPointerLockedByKeyboard,
+  toggleFullscreenSafe,
+  syncFullscreenButtons,
 } from "./tv-nav.js";
 import { TvPlayer } from "./player.js";
 
@@ -82,7 +85,7 @@ function updateSpotlight(movie) {
     if (!movie) {
       titleEl.textContent = "Chọn một bộ phim để xem chi tiết";
       originEl.textContent = "";
-      metaEl.textContent = "Dùng phím mũi tên ◄ ► ▲ ▼ để duyệt phim, bấm OK để mở";
+      metaEl.textContent = "Dùng D-Pad hoặc con trỏ ảo để chọn phim, bấm OK để mở";
       return;
     }
 
@@ -98,7 +101,7 @@ function updateSpotlight(movie) {
     ].filter(Boolean);
 
     metaEl.textContent = parts.length > 0 ? parts.join(" • ") : "Bấm OK để xem thông tin chi tiết & chọn tập";
-  }, 140);
+  }, 120);
 }
 
 function renderSkeletonGrid(container, count = 10) {
@@ -226,7 +229,7 @@ function openFilterModal(pickerType) {
   gridEl.innerHTML = "";
 
   let options = [];
-  let currentVal = state.filters[pickerType] || "";
+  const currentVal = state.filters[pickerType] || "";
 
   if (pickerType === "genre") {
     titleEl.textContent = "Chọn thể loại phim";
@@ -302,7 +305,6 @@ async function openMovieDetail(slug) {
       .filter(Boolean)
       .join(" • ");
 
-    // Kiểm tra tiến độ xem dở để hiện nút Tiếp tục xem nhanh
     const saved = getMovieProgress(detail.slug, state.sourceId);
     const resumeBtn = document.getElementById("btn-detail-resume");
     if (saved && detail.servers?.[0]?.episodes?.[saved.episodeIndex]) {
@@ -577,12 +579,132 @@ function renderSourceView(focusFirst = true) {
   }
 }
 
+/* HỖ TRỢ CON TRỎ ẢO (REMOTE ĐỜI CŨ) + TỰ ĐỘNG CUỘN MÉP MÀN HÌNH */
+function getActiveScrollTarget() {
+  if (player.isOpen) return null;
+
+  const synModal = document.getElementById("synopsis-modal");
+  if (!synModal.classList.contains("hidden")) {
+    return document.getElementById("synopsis-scroll");
+  }
+  const filterModal = document.getElementById("filter-modal");
+  if (!filterModal.classList.contains("hidden")) {
+    return filterModal.querySelector(".modal-card");
+  }
+  const detailModal = document.getElementById("detail-modal");
+  if (!detailModal.classList.contains("hidden")) {
+    return detailModal.querySelector(".modal-card");
+  }
+  return document.scrollingElement || document.documentElement;
+}
+
+function bindVirtualPointerSupport() {
+  let lastX = -1;
+  let lastY = -1;
+  let edgeSpeed = 0;
+  let rafId = null;
+
+  const stopEdgeScroll = () => {
+    edgeSpeed = 0;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  };
+
+  const runEdgeScroll = () => {
+    if (edgeSpeed === 0 || isPointerLockedByKeyboard() || player.isOpen) {
+      stopEdgeScroll();
+      return;
+    }
+    const target = getActiveScrollTarget();
+    if (!target) {
+      stopEdgeScroll();
+      return;
+    }
+
+    const canScrollUp = target.scrollTop > 0;
+    const canScrollDown = target.scrollTop + target.clientHeight < target.scrollHeight - 2;
+
+    if ((edgeSpeed < 0 && canScrollUp) || (edgeSpeed > 0 && canScrollDown)) {
+      target.scrollTop += edgeSpeed;
+      rafId = requestAnimationFrame(runEdgeScroll);
+    } else {
+      stopEdgeScroll();
+    }
+  };
+
+  // Khi con trỏ ảo di chuyển thực sự -> đồng bộ Focus & tính tự cuộn mép màn hình
+  document.addEventListener("pointermove", (e) => {
+    if (isPointerLockedByKeyboard()) {
+      stopEdgeScroll();
+      return;
+    }
+
+    const dist = lastX < 0 ? 999 : Math.hypot(e.clientX - lastX, e.clientY - lastY);
+    lastX = e.clientX;
+    lastY = e.clientY;
+    if (dist < 4) return;
+
+    // 1. Tự mở/thu Sidebar khi rê con trỏ ảo qua khu vực Sidebar
+    if (!player.isOpen && sidebarEl.contains(e.target)) {
+      setSidebarCollapsed(false);
+    } else if (!player.isOpen && mainEl.contains(e.target)) {
+      setSidebarCollapsed(true);
+    }
+
+    // 2. Đồng bộ .tv-focused theo phần tử dưới con trỏ (không tự cuộn gây nhảy)
+    const focusable = e.target.closest(".tv-focusable");
+    if (focusable && focusable !== document.activeElement && !focusable.disabled) {
+      // Tránh cướp focus khi người dùng đang gõ ô tìm kiếm
+      if (document.activeElement !== document.getElementById("search-input")) {
+        focusElement(focusable, true);
+      }
+    }
+
+    // 3. Tự cuộn mượt khi đẩy con trỏ ảo sát mép trên (8%) hoặc mép dưới (10%)
+    if (player.isOpen) {
+      stopEdgeScroll();
+      return;
+    }
+
+    const vh = window.innerHeight || 720;
+    const topZone = vh * 0.08;
+    const bottomZone = vh * 0.90;
+
+    if (e.clientY < topZone) {
+      const intensity = (topZone - e.clientY) / topZone;
+      edgeSpeed = -Math.max(4, Math.round(intensity * 12));
+      if (!rafId) rafId = requestAnimationFrame(runEdgeScroll);
+    } else if (e.clientY > bottomZone) {
+      const intensity = (e.clientY - bottomZone) / (vh - bottomZone);
+      edgeSpeed = Math.max(4, Math.round(intensity * 12));
+      if (!rafId) rafId = requestAnimationFrame(runEdgeScroll);
+    } else {
+      stopEdgeScroll();
+    }
+  });
+
+  document.addEventListener("mouseleave", stopEdgeScroll);
+  window.addEventListener("blur", stopEdgeScroll);
+}
+
 function bindControls() {
   document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       switchView(btn.dataset.nav, true);
     });
   });
+
+  document.querySelectorAll('[data-action="toggle-fullscreen"]').forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await toggleFullscreenSafe();
+      syncFullscreenButtons();
+    });
+  });
+
+  document.addEventListener("fullscreenchange", syncFullscreenButtons);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenButtons);
 
   document.querySelectorAll('[data-action="next-page"]').forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -652,16 +774,31 @@ function bindControls() {
   document.getElementById("detail-desc-box").addEventListener("click", openSynopsisModal);
   document.getElementById("btn-close-synopsis").addEventListener("click", closeSynopsisModal);
   document.getElementById("btn-close-detail").addEventListener("click", closeMovieDetail);
+
+  // Neo focus nhẹ khi focus bị rơi về document.body (giúp giữ chế độ D-Pad trên LG/Samsung)
+  document.addEventListener("focusout", () => {
+    setTimeout(() => {
+      if (player.isOpen) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const activeScope = !document.getElementById("synopsis-modal").classList.contains("hidden")
+        ? document.getElementById("synopsis-modal")
+        : !document.getElementById("filter-modal").classList.contains("hidden")
+          ? document.getElementById("filter-modal")
+          : !document.getElementById("detail-modal").classList.contains("hidden")
+            ? document.getElementById("detail-modal")
+            : mainEl;
+      const fallback = getFocusableElements(activeScope)[0];
+      if (fallback) focusElement(fallback, true);
+    }, 60);
+  });
 }
 
 function bindRemoteKeys() {
   document.addEventListener("keydown", (e) => {
-    // 1. Trình phát Video chiếm quyền điều khiển cao nhất
     if (player.handleKeyDown(e)) return;
 
     const key = normalizeTvKey(e);
 
-    // 2. Modal đọc tóm tắt chữ lớn
     const synModal = document.getElementById("synopsis-modal");
     if (!synModal.classList.contains("hidden")) {
       const scrollBox = document.getElementById("synopsis-scroll");
@@ -683,7 +820,6 @@ function bindRemoteKeys() {
       return;
     }
 
-    // 3. Modal chọn bộ lọc lưới
     const filterModal = document.getElementById("filter-modal");
     if (!filterModal.classList.contains("hidden")) {
       if (key === "Back") {
@@ -698,7 +834,6 @@ function bindRemoteKeys() {
       return;
     }
 
-    // 4. Modal chi tiết phim
     const detailModal = document.getElementById("detail-modal");
     if (!detailModal.classList.contains("hidden")) {
       if (key === "Back") {
@@ -713,7 +848,6 @@ function bindRemoteKeys() {
       return;
     }
 
-    // 5. Màn hình chính (Sidebar <-> Main Content)
     if (key === "Back") {
       if (!sidebarEl.contains(document.activeElement)) {
         e.preventDefault();
@@ -728,7 +862,6 @@ function bindRemoteKeys() {
       const active = document.activeElement;
       const inSidebar = sidebarEl.contains(active);
 
-      // Khi đang ở Sidebar
       if (inSidebar) {
         if (key === "ArrowRight") {
           e.preventDefault();
@@ -742,11 +875,9 @@ function bindRemoteKeys() {
         return;
       }
 
-      // Khi đang ở Main Content
       e.preventDefault();
       const moved = moveSpatialFocus(key, mainEl);
 
-      // Chỉ mở Sidebar khi bấm Trái mà không còn phần tử nào bên trái trong Main Content
       if (!moved && key === "ArrowLeft") {
         setSidebarCollapsed(false);
         const activeNav = sidebarEl.querySelector(".nav-item.active") || sidebarEl.querySelector(".nav-item");
@@ -757,6 +888,8 @@ function bindRemoteKeys() {
 }
 
 updateSourceBadges();
+syncFullscreenButtons();
 bindControls();
+bindVirtualPointerSupport();
 bindRemoteKeys();
 loadCatalog(true);

@@ -1,9 +1,19 @@
-// Lõi điều hướng D-Pad 10-foot cho Smart TV:
+// Lõi điều hướng song song D-Pad + Con trỏ ảo cho Smart TV:
 // - Chuẩn hóa mã phím remote (Tizen, webOS, Android TV, Desktop)
 // - Focus Stack (ghi nhớ & khôi phục vị trí focus khi đóng Modal/Player)
-// - Thuật toán định hướng không gian ưu tiên cùng hàng/cùng cột
+// - Chống xung đột Focus Ping-Pong giữa D-Pad và Con trỏ ảo
+// - Quản lý Fullscreen an toàn trên document.documentElement (ẩn thanh URL nhưng giữ trọn OSD)
 
 const focusHistoryStack = [];
+let lastKeyboardNavTime = 0;
+
+export function markKeyboardNav() {
+  lastKeyboardNavTime = Date.now();
+}
+
+export function isPointerLockedByKeyboard() {
+  return Date.now() - lastKeyboardNavTime < 260;
+}
 
 export function normalizeTvKey(e) {
   const code = e.keyCode || e.which;
@@ -15,7 +25,7 @@ export function normalizeTvKey(e) {
   if (key === "ArrowRight" || code === 39) return "ArrowRight";
   if (key === "Enter" || code === 13) return "Enter";
 
-  // Các phím Back phổ biến trên Smart TV (Tizen 10009, webOS 461, Android/Browser Escape/Backspace)
+  // Phím Back trên Smart TV (Tizen 10009, webOS 461, Android/Browser Escape/Backspace)
   if (
     key === "Escape" ||
     key === "Backspace" ||
@@ -43,6 +53,73 @@ export function normalizeTvKey(e) {
   return key;
 }
 
+/* FULLSCREEN AN TOÀN TRÊN TOÀN TRANG (ẨN THANH URL, GIỮ NGUYÊN MODAL & PLAYER OSD) */
+export function isFullscreenActive() {
+  return Boolean(
+    document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.mozFullScreenElement ||
+      document.msFullscreenElement
+  );
+}
+
+export async function enterFullscreenSafe() {
+  if (isFullscreenActive()) return true;
+  const root = document.documentElement;
+  const req =
+    root.requestFullscreen ||
+    root.webkitRequestFullscreen ||
+    root.mozRequestFullScreen ||
+    root.msRequestFullscreen;
+
+  if (!req) return false;
+  try {
+    const res = req.call(root);
+    if (res && typeof res.then === "function") {
+      await res;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function exitFullscreenSafe() {
+  if (!isFullscreenActive()) return true;
+  const exit =
+    document.exitFullscreen ||
+    document.webkitExitFullscreen ||
+    document.mozCancelFullScreen ||
+    document.msExitFullscreen;
+
+  if (!exit) return false;
+  try {
+    const res = exit.call(document);
+    if (res && typeof res.then === "function") {
+      await res;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleFullscreenSafe() {
+  if (isFullscreenActive()) {
+    return exitFullscreenSafe();
+  }
+  return enterFullscreenSafe();
+}
+
+export function syncFullscreenButtons() {
+  const active = isFullscreenActive();
+  document.querySelectorAll(".btn-fs").forEach((btn) => {
+    btn.classList.toggle("is-fullscreen", active);
+    btn.textContent = active ? "⛶ Thoát toàn màn" : "⛶ Toàn màn hình";
+  });
+}
+
+/* QUẢN LÝ FOCUS & ĐIỀU HƯỚNG KHÔNG GIAN */
 export function getFocusableElements(container = document) {
   return Array.from(container.querySelectorAll(".tv-focusable")).filter((el) => {
     if (el.disabled) return false;
@@ -92,16 +169,13 @@ function getBox(el) {
   return {
     x: r.left + r.width / 2,
     y: r.top + r.height / 2,
-    left: r.left,
-    right: r.right,
-    top: r.top,
-    bottom: r.bottom,
     width: r.width,
     height: r.height,
   };
 }
 
 export function moveSpatialFocus(direction, scopeContainer = document) {
+  markKeyboardNav();
   const all = getFocusableElements(scopeContainer);
   if (all.length === 0) return false;
 
@@ -132,7 +206,6 @@ export function moveSpatialFocus(direction, scopeContainer = document) {
       valid = true;
       primary = dx;
       secondary = Math.abs(dy) * 2.8;
-      // Ưu tiên cực mạnh các phần tử nằm cùng hàng ngang
       if (Math.abs(dy) <= Math.max(cur.height, c.height) * 0.55) {
         rowBonus = -400;
       }

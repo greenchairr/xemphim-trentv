@@ -9,6 +9,11 @@ import {
   moveSpatialFocus,
   pushFocus,
   popFocus,
+  isFullscreenActive,
+  enterFullscreenSafe,
+  exitFullscreenSafe,
+  toggleFullscreenSafe,
+  syncFullscreenButtons,
 } from "./tv-nav.js";
 
 function formatTime(sec) {
@@ -26,6 +31,7 @@ function formatTime(sec) {
 export class TvPlayer {
   constructor() {
     this.overlay = document.getElementById("player-overlay");
+    this.osd = document.getElementById("player-osd");
     this.video = document.getElementById("video-element");
     this.iframe = document.getElementById("embed-iframe");
     this.osdTitle = document.getElementById("osd-movie-title");
@@ -59,6 +65,7 @@ export class TvPlayer {
     this.epIndex = 0;
     this.pendingSeekTime = 0;
     this.nextPromptDismissed = false;
+    this.fullscreenEnteredByPlayer = false;
     this.isOpen = false;
     this.onCloseCallback = null;
 
@@ -67,8 +74,16 @@ export class TvPlayer {
 
   _bindEvents() {
     document.getElementById("osd-back").addEventListener("click", () => this.close());
+    document.getElementById("osd-fullscreen").addEventListener("click", async () => {
+      await toggleFullscreenSafe();
+      syncFullscreenButtons();
+      this.showOsd(false);
+    });
+
+    document.getElementById("osd-rewind-30").addEventListener("click", () => this.seekBy(-30));
     document.getElementById("osd-rewind").addEventListener("click", () => this.seekBy(-15));
     document.getElementById("osd-forward").addEventListener("click", () => this.seekBy(15));
+    document.getElementById("osd-forward-30").addEventListener("click", () => this.seekBy(30));
     this.playPauseBtn.addEventListener("click", () => this.togglePlayPause());
 
     document.getElementById("osd-prev-ep").addEventListener("click", () => {
@@ -78,13 +93,34 @@ export class TvPlayer {
       if (this.epIndex < this.episodes.length - 1) this.playEpisode(this.epIndex + 1, 0);
     });
 
-    // Click trực tiếp trên thanh tiến trình
+    // Click trực tiếp trên thanh tiến trình (rất tiện cho con trỏ ảo remote đời cũ)
     this.progressWrap.addEventListener("click", (e) => {
+      e.stopPropagation();
       if (this.video.classList.contains("hidden") || !Number.isFinite(this.video.duration)) return;
       const rect = this.progressWrap.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-      this.video.currentTime = ratio * this.video.duration;
+      const target = ratio * this.video.duration;
+      this.video.currentTime = target;
+      this._updateTimelineUI();
+      this.showToast(`Nhảy tới ${formatTime(target)}`);
       this.showOsd(false);
+    });
+
+    // Bấm vào vùng trống màn hình video để bật/tắt nhanh thanh OSD (chống xung đột với nút bấm)
+    this.overlay.addEventListener("click", (e) => {
+      if (!this.isOpen) return;
+      if (
+        e.target.closest(
+          "button, .tv-focusable, .osd-top, .osd-bottom, .player-error-box, .player-next-prompt"
+        )
+      ) {
+        return;
+      }
+      if (this.overlay.classList.contains("osd-hidden")) {
+        this.showOsd(true);
+      } else {
+        this.hideOsdNow();
+      }
     });
 
     // Các nút trên hộp thoại lỗi stream
@@ -143,7 +179,10 @@ export class TvPlayer {
       }
     });
 
-    this.overlay.addEventListener("mousemove", () => this.showOsd(false));
+    // Khi di chuyển con trỏ ảo trên TV thì tự hiện OSD
+    this.overlay.addEventListener("mousemove", () => {
+      if (this.isOpen) this.showOsd(false);
+    });
   }
 
   open({ movie, sourceId, serverIndex = 0, startIndex = 0, resumeTime = 0, onClose }) {
@@ -155,7 +194,19 @@ export class TvPlayer {
     this.onCloseCallback = onClose || null;
     this.isOpen = true;
 
-    // Nếu không truyền resumeTime, tự kiểm tra lịch sử đã lưu
+    // Tự bật Fullscreen trên toàn trang để ẩn thanh URL trình duyệt TV
+    const wasAlreadyFullscreen = isFullscreenActive();
+    if (!wasAlreadyFullscreen) {
+      enterFullscreenSafe().then((ok) => {
+        this.fullscreenEnteredByPlayer = Boolean(ok);
+        syncFullscreenButtons();
+      });
+    } else {
+      this.fullscreenEnteredByPlayer = false;
+      syncFullscreenButtons();
+    }
+
+    // Tự kiểm tra lịch sử đã lưu nếu không truyền resumeTime
     let initialSeek = resumeTime;
     if (!initialSeek) {
       const saved = getMovieProgress(movie.slug, sourceId);
@@ -193,6 +244,12 @@ export class TvPlayer {
     this.overlay.classList.add("hidden");
     this.errorBox.classList.add("hidden");
     this.nextPrompt.classList.add("hidden");
+
+    // Chỉ thoát Fullscreen nếu chính Player đã tự bật (giữ nguyên nếu người dùng tự bật từ thanh trên cùng)
+    if (this.fullscreenEnteredByPlayer) {
+      this.fullscreenEnteredByPlayer = false;
+      exitFullscreenSafe().then(() => syncFullscreenButtons());
+    }
 
     if (typeof this.onCloseCallback === "function") {
       this.onCloseCallback();
@@ -350,14 +407,12 @@ export class TvPlayer {
   _onTimeUpdate() {
     this._updateTimelineUI();
 
-    // Lưu tiến độ mỗi ~5 giây
     const now = Date.now();
     if (now - this.saveTick > 5000) {
       this.saveTick = now;
       this._flushProgress();
     }
 
-    // Gợi ý chuyển tập tiếp theo ở 25 giây cuối nếu là phim bộ
     const dur = this.video.duration;
     const cur = this.video.currentTime;
     if (
@@ -443,6 +498,13 @@ export class TvPlayer {
     }, 1800);
   }
 
+  hideOsdNow() {
+    clearTimeout(this.hideTimer);
+    if (this.isOpen && this.errorBox.classList.contains("hidden")) {
+      this.overlay.classList.add("osd-hidden");
+    }
+  }
+
   showOsd(setFocus = false) {
     this.overlay.classList.remove("osd-hidden");
     if (setFocus) {
@@ -453,10 +515,8 @@ export class TvPlayer {
     }
     clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => {
-      if (this.isOpen && this.errorBox.classList.contains("hidden")) {
-        this.overlay.classList.add("osd-hidden");
-      }
-    }, 4000);
+      this.hideOsdNow();
+    }, 4500);
   }
 
   handleKeyDown(e) {
@@ -487,7 +547,6 @@ export class TvPlayer {
       return true;
     }
 
-    // Nếu hộp thoại lỗi hoặc gợi ý tập tiếp đang hiện, khóa focus bên trong hộp thoại đó
     if (!this.errorBox.classList.contains("hidden")) {
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) {
         e.preventDefault();
@@ -498,7 +557,6 @@ export class TvPlayer {
 
     const osdHidden = this.overlay.classList.contains("osd-hidden");
 
-    // Khi OSD đang ẩn: Trái/Phải tua nhanh ngay lập tức, Lên/Xuống/OK đánh thức OSD
     if (osdHidden) {
       if (key === "ArrowLeft" || key === "ArrowRight") {
         e.preventDefault();
@@ -513,10 +571,8 @@ export class TvPlayer {
       return true;
     }
 
-    // Khi OSD đang hiện: giữ focus chặt bên trong Player Overlay
     this.showOsd(false);
 
-    // Nếu đang focus vào thanh tiến trình, Trái/Phải dùng để tua ±15s
     if (document.activeElement === this.progressWrap && (key === "ArrowLeft" || key === "ArrowRight")) {
       e.preventDefault();
       this.seekBy(key === "ArrowRight" ? 15 : -15);
