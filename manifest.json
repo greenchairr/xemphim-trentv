@@ -1,0 +1,22 @@
+{
+  "name": "TV Cinema",
+  "short_name": "TV Cinema",
+  "description": "Ứng dụng xem phim tối ưu 10-foot cho Smart TV (hỗ trợ cả D-Pad và Con trỏ ảo).",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#090c12",
+  "theme_color": "#090c12",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

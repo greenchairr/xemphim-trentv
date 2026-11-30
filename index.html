@@ -2,7 +2,13 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090c12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>TV Cinema - Trải nghiệm Rạp Phim TV</title>
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
@@ -70,7 +76,7 @@
 
       <div class="sidebar-hint">
         <span class="hint-key">▲▼◄►</span>
-        <span class="nav-label">Di chuyển • OK • Back</span>
+        <span class="nav-label">D-Pad &amp; Con trỏ</span>
       </div>
     </aside>
 
@@ -84,6 +90,7 @@
             <span id="active-source-badge" class="source-badge">KKPhim</span>
           </div>
           <div class="top-pager">
+            <button type="button" id="btn-app-fullscreen" class="tv-focusable btn-pill btn-fs" data-action="toggle-fullscreen">⛶ Toàn màn hình</button>
             <button type="button" id="btn-prev-top" class="tv-focusable btn-pill" data-action="prev-page">◄ Trang trước</button>
             <span id="page-indicator-top" class="page-indicator">Trang 1</span>
             <button type="button" id="btn-next-top" class="tv-focusable btn-pill btn-primary" data-action="next-page">Trang tiếp ►</button>
@@ -131,7 +138,7 @@
               <h2 id="spotlight-title" class="spotlight-title">Chọn một bộ phim để xem chi tiết</h2>
               <span id="spotlight-origin" class="spotlight-origin"></span>
             </div>
-            <div id="spotlight-meta" class="spotlight-meta">Dùng phím mũi tên ◄ ► ▲ ▼ để duyệt phim, bấm OK để mở</div>
+            <div id="spotlight-meta" class="spotlight-meta">Dùng D-Pad hoặc con trỏ ảo để chọn phim, bấm OK để mở</div>
           </div>
           <div class="spotlight-cta">
             <span class="ok-badge">OK</span>
@@ -159,6 +166,7 @@
             <h1 class="page-heading">Tìm kiếm phim</h1>
             <span id="search-source-badge" class="source-badge">KKPhim</span>
           </div>
+          <button type="button" class="tv-focusable btn-pill btn-fs" data-action="toggle-fullscreen">⛶ Toàn màn hình</button>
         </header>
 
         <div class="search-box-row">
@@ -187,7 +195,10 @@
       <section id="view-continue" class="view">
         <header class="top-bar">
           <h1 class="page-heading">Tiếp tục xem</h1>
-          <button type="button" id="btn-clear-history" class="tv-focusable btn-pill btn-ghost">Xóa toàn bộ lịch sử</button>
+          <div class="top-pager">
+            <button type="button" class="tv-focusable btn-pill btn-fs" data-action="toggle-fullscreen">⛶ Toàn màn hình</button>
+            <button type="button" id="btn-clear-history" class="tv-focusable btn-pill btn-ghost">Xóa lịch sử</button>
+          </div>
         </header>
         <div id="continue-status" class="status-banner hidden"></div>
         <div id="continue-grid" class="movie-grid" data-zone="continue-grid"></div>
@@ -197,8 +208,9 @@
       <section id="view-source" class="view">
         <header class="top-bar">
           <h1 class="page-heading">Chọn nguồn API phim</h1>
+          <button type="button" class="tv-focusable btn-pill btn-fs" data-action="toggle-fullscreen">⛶ Toàn màn hình</button>
         </header>
-        <p class="hint-text">Chọn nguồn dữ liệu ổn định nhất cho TV của bạn. Ứng dụng sẽ tự động lưu lựa chọn này.</p>
+        <p class="hint-text">Chọn nguồn dữ liệu ổn định nhất cho TV của bạn. Mẹo: Ghim trang này ra màn hình chính TV để mở không hiện thanh URL.</p>
         <div id="source-list" class="source-list"></div>
       </section>
     </main>
@@ -268,14 +280,14 @@
       <div id="synopsis-scroll" class="tv-focusable synopsis-scroll" tabindex="0">
         <p id="synopsis-body" class="synopsis-body"></p>
       </div>
-      <p class="hint-text">Dùng phím Lên ▲ / Xuống ▼ trên remote để cuộn đọc, bấm Back hoặc Đóng để quay lại.</p>
+      <p class="hint-text">Dùng phím Lên ▲ / Xuống ▼ hoặc đẩy con trỏ sát mép để cuộn đọc, bấm Back hoặc Đóng để quay lại.</p>
     </div>
   </div>
 
-  <!-- TRÌNH PHÁT VIDEO CHUẨN TV -->
+  <!-- TRÌNH PHÁT VIDEO CHUẨN TV (NẰM TRONG BODY, FULLSCREEN TRÊN DOCUMENTELEMENT) -->
   <div id="player-overlay" class="player-overlay hidden">
     <video id="video-element" class="video-element" playsinline autoplay></video>
-    <iframe id="embed-iframe" class="embed-iframe hidden" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    <iframe id="embed-iframe" class="embed-iframe hidden" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
 
     <!-- THÔNG BÁO TUA NHANH / KHÔI PHỤC MỐC XEM -->
     <div id="player-toast" class="player-toast hidden"></div>
@@ -312,12 +324,13 @@
         </div>
         <div class="osd-top-right">
           <span id="osd-clock" class="osd-clock"></span>
+          <button type="button" id="osd-fullscreen" class="tv-focusable btn-pill btn-fs">⛶ Toàn màn hình</button>
           <button type="button" id="osd-back" class="tv-focusable btn-pill">◄ Quay lại (Back)</button>
         </div>
       </div>
 
       <div class="osd-bottom">
-        <!-- THANH TIẾN TRÌNH TUA TRỰC QUAN -->
+        <!-- THANH TIẾN TRÌNH TUA TRỰC QUAN (LỚN, DỄ BẤM BẰNG CON TRỎ ẢO) -->
         <div id="osd-timeline-row" class="osd-timeline-row">
           <span id="osd-time-current" class="osd-time">00:00</span>
           <div id="osd-progress-wrap" class="tv-focusable osd-progress-wrap" tabindex="0" aria-label="Thanh thời gian phát">
@@ -329,14 +342,16 @@
           <span id="osd-time-total" class="osd-time">00:00</span>
         </div>
 
-        <!-- NÚT ĐIỀU KHIỂN CHÍNH -->
+        <!-- NÚT ĐIỀU KHIỂN CHÍNH (TO, DỄ BẤM CẢ D-PAD LẪN CON TRỎ ẢO) -->
         <div class="osd-controls-row">
           <div class="osd-controls">
-            <button type="button" id="osd-rewind" class="tv-focusable btn-pill">⏪ -15s</button>
-            <button type="button" id="osd-playpause" class="tv-focusable btn-pill btn-primary">⏸ Tạm dừng</button>
-            <button type="button" id="osd-forward" class="tv-focusable btn-pill">⏩ +15s</button>
-            <button type="button" id="osd-prev-ep" class="tv-focusable btn-pill">⏮ Tập trước</button>
-            <button type="button" id="osd-next-ep" class="tv-focusable btn-pill">Tập tiếp ⏭</button>
+            <button type="button" id="osd-rewind-30" class="tv-focusable btn-pill btn-osd">⏪ -30s</button>
+            <button type="button" id="osd-rewind" class="tv-focusable btn-pill btn-osd">⏪ -15s</button>
+            <button type="button" id="osd-playpause" class="tv-focusable btn-pill btn-osd btn-primary">⏸ Tạm dừng</button>
+            <button type="button" id="osd-forward" class="tv-focusable btn-pill btn-osd">⏩ +15s</button>
+            <button type="button" id="osd-forward-30" class="tv-focusable btn-pill btn-osd">⏩ +30s</button>
+            <button type="button" id="osd-prev-ep" class="tv-focusable btn-pill btn-osd">⏮ Tập trước</button>
+            <button type="button" id="osd-next-ep" class="tv-focusable btn-pill btn-osd">Tập tiếp ⏭</button>
           </div>
 
           <!-- CHUYỂN SERVER NGAY TRONG PLAYER -->
