@@ -56,6 +56,7 @@ export class TvPlayer {
     this.hideTimer = null;
     this.toastTimer = null;
     this.clockTimer = null;
+    this.stallTimer = null;
     this.saveTick = 0;
 
     this.movie = null;
@@ -93,7 +94,6 @@ export class TvPlayer {
       if (this.epIndex < this.episodes.length - 1) this.playEpisode(this.epIndex + 1, 0);
     });
 
-    // Click trực tiếp trên thanh tiến trình (rất tiện cho con trỏ ảo remote đời cũ)
     this.progressWrap.addEventListener("click", (e) => {
       e.stopPropagation();
       if (this.video.classList.contains("hidden") || !Number.isFinite(this.video.duration)) return;
@@ -106,7 +106,6 @@ export class TvPlayer {
       this.showOsd(false);
     });
 
-    // Bấm vào vùng trống màn hình video để bật/tắt nhanh thanh OSD (chống xung đột với nút bấm)
     this.overlay.addEventListener("click", (e) => {
       if (!this.isOpen) return;
       if (
@@ -123,7 +122,6 @@ export class TvPlayer {
       }
     });
 
-    // Các nút trên hộp thoại lỗi stream
     document.getElementById("btn-player-retry").addEventListener("click", () => {
       this.playEpisode(this.epIndex, this.video.currentTime || 0);
     });
@@ -138,7 +136,6 @@ export class TvPlayer {
     });
     document.getElementById("btn-player-err-back").addEventListener("click", () => this.close());
 
-    // Nút tự chuyển tập tiếp theo
     document.getElementById("btn-auto-next-now").addEventListener("click", () => {
       if (this.epIndex < this.episodes.length - 1) {
         this.playEpisode(this.epIndex + 1, 0);
@@ -150,20 +147,24 @@ export class TvPlayer {
       focusElement(this.playPauseBtn);
     });
 
-    // Sự kiện thẻ <video>
     this.video.addEventListener("play", () => {
       this.playPauseBtn.textContent = "⏸ Tạm dừng";
+      clearTimeout(this.stallTimer);
     });
     this.video.addEventListener("pause", () => {
       this.playPauseBtn.textContent = "▶ Tiếp tục";
     });
     this.video.addEventListener("loadedmetadata", () => {
+      clearTimeout(this.stallTimer);
       if (this.pendingSeekTime > 5 && this.video.duration > this.pendingSeekTime + 15) {
         this.video.currentTime = this.pendingSeekTime;
         this.showToast(`Tiếp tục từ ${formatTime(this.pendingSeekTime)}`);
       }
       this.pendingSeekTime = 0;
       this._updateTimelineUI();
+    });
+    this.video.addEventListener("canplay", () => {
+      clearTimeout(this.stallTimer);
     });
     this.video.addEventListener("timeupdate", () => this._onTimeUpdate());
     this.video.addEventListener("ended", () => {
@@ -174,12 +175,18 @@ export class TvPlayer {
       }
     });
     this.video.addEventListener("error", () => {
-      if (this.isOpen && !this.video.classList.contains("hidden")) {
-        this._showStreamError("Trình duyệt TV không thể giải mã luồng video này.");
+      clearTimeout(this.stallTimer);
+      if (!this.isOpen || this.video.classList.contains("hidden")) return;
+      const ep = this.episodes[this.epIndex];
+      if (ep && ep.embed && this.video.dataset.usingM3u8 === "1") {
+        this.video.dataset.usingM3u8 = "0";
+        this.showToast("Luồng M3U8 lỗi, tự chuyển sang Embed...");
+        this._playEmbed(ep.embed);
+        return;
       }
+      this._showStreamError("Trình duyệt TV không thể giải mã luồng video này.");
     });
 
-    // Khi di chuyển con trỏ ảo trên TV thì tự hiện OSD
     this.overlay.addEventListener("mousemove", () => {
       if (this.isOpen) this.showOsd(false);
     });
@@ -194,7 +201,6 @@ export class TvPlayer {
     this.onCloseCallback = onClose || null;
     this.isOpen = true;
 
-    // Tự bật Fullscreen trên toàn trang để ẩn thanh URL trình duyệt TV
     const wasAlreadyFullscreen = isFullscreenActive();
     if (!wasAlreadyFullscreen) {
       enterFullscreenSafe().then((ok) => {
@@ -206,7 +212,6 @@ export class TvPlayer {
       syncFullscreenButtons();
     }
 
-    // Tự kiểm tra lịch sử đã lưu nếu không truyền resumeTime
     let initialSeek = resumeTime;
     if (!initialSeek) {
       const saved = getMovieProgress(movie.slug, sourceId);
@@ -233,6 +238,7 @@ export class TvPlayer {
     this.isOpen = false;
     clearTimeout(this.hideTimer);
     clearTimeout(this.toastTimer);
+    clearTimeout(this.stallTimer);
     clearInterval(this.clockTimer);
     this._destroyHls();
 
@@ -245,7 +251,6 @@ export class TvPlayer {
     this.errorBox.classList.add("hidden");
     this.nextPrompt.classList.add("hidden");
 
-    // Chỉ thoát Fullscreen nếu chính Player đã tự bật (giữ nguyên nếu người dùng tự bật từ thanh trên cùng)
     if (this.fullscreenEnteredByPlayer) {
       this.fullscreenEnteredByPlayer = false;
       exitFullscreenSafe().then(() => syncFullscreenButtons());
@@ -320,6 +325,17 @@ export class TvPlayer {
     });
   }
 
+  _armStallFallback(ep) {
+    clearTimeout(this.stallTimer);
+    if (!ep || !ep.embed) return;
+    this.stallTimer = setTimeout(() => {
+      if (!this.isOpen || this.video.classList.contains("hidden")) return;
+      if (this.video.readyState >= 2) return;
+      this.showToast("Luồng M3U8 tải chậm, chuyển sang Embed...");
+      this._playEmbed(ep.embed);
+    }, 9000);
+  }
+
   playEpisode(index, seekTime = 0) {
     if (!this.episodes[index]) return;
     this._flushProgress();
@@ -351,11 +367,14 @@ export class TvPlayer {
     });
 
     this._destroyHls();
+    this.video.dataset.usingM3u8 = "0";
 
     if (ep.m3u8) {
+      this.video.dataset.usingM3u8 = "1";
       this.iframe.classList.add("hidden");
       this.iframe.src = "about:blank";
       this.video.classList.remove("hidden");
+      this._armStallFallback(ep);
 
       if (this.video.canPlayType("application/vnd.apple.mpegurl")) {
         this.video.src = ep.m3u8;
@@ -365,40 +384,60 @@ export class TvPlayer {
           enableWorker: true,
           lowLatencyMode: false,
         });
+        let netRetry = 0;
+        let mediaRetry = 0;
         this.hls.loadSource(ep.m3u8);
         this.hls.attachMedia(this.video);
         this.hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          clearTimeout(this.stallTimer);
           this.video.play().catch(() => {});
         });
         this.hls.on(window.Hls.Events.ERROR, (_, data) => {
-          if (data.fatal) {
-            if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
-              this.hls.startLoad();
-            } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
-              this.hls.recoverMediaError();
+          if (!data || !data.fatal) return;
+          if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && netRetry < 2) {
+            netRetry += 1;
+            this.hls.startLoad();
+          } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && mediaRetry < 2) {
+            mediaRetry += 1;
+            this.hls.recoverMediaError();
+          } else {
+            clearTimeout(this.stallTimer);
+            if (ep.embed) {
+              this.showToast("Luồng HLS lỗi, chuyển sang Embed...");
+              this._playEmbed(ep.embed);
             } else {
               this._showStreamError("Luồng HLS gặp sự cố không thể khôi phục.");
             }
           }
         });
-      } else {
+      } else if (ep.embed) {
+        clearTimeout(this.stallTimer);
         this._playEmbed(ep.embed);
+      } else {
+        clearTimeout(this.stallTimer);
+        this._showStreamError("Trình duyệt TV không hỗ trợ định dạng phát này.");
       }
-    } else {
+    } else if (ep.embed) {
       this._playEmbed(ep.embed);
+    } else {
+      this._showStreamError("Tập phim này chưa có đường dẫn phát hợp lệ.");
     }
 
     this.showOsd(true);
   }
 
   _playEmbed(embedUrl) {
+    clearTimeout(this.stallTimer);
+    this._destroyHls();
     this.video.pause();
+    this.video.removeAttribute("src");
     this.video.classList.add("hidden");
     this.iframe.classList.remove("hidden");
     this.iframe.src = embedUrl || "about:blank";
   }
 
   _showStreamError(msg) {
+    clearTimeout(this.stallTimer);
     document.getElementById("player-error-msg").textContent = msg;
     this.errorBox.classList.remove("hidden");
     focusElement(document.getElementById("btn-player-switch-srv"));

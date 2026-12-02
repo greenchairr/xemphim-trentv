@@ -5,6 +5,7 @@ export const API_SOURCES = {
     description: "Nguồn tốc độ cao, cập nhật phim mới liên tục, hỗ trợ đầy đủ lọc thể loại, quốc gia, năm.",
     baseUrl: "https://phimapi.com",
     imgBase: "https://phimimg.com",
+    fallbackIds: ["ophim"],
   },
   ophim: {
     id: "ophim",
@@ -12,6 +13,7 @@ export const API_SOURCES = {
     description: "Nguồn dự phòng ổn định, kho phim bộ và phim lẻ phong phú, tương thích tốt cho TV.",
     baseUrl: "https://ophim1.com",
     imgBase: "https://img.ophim.live",
+    fallbackIds: ["kkphim"],
   },
 };
 

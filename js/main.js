@@ -200,7 +200,11 @@ async function loadCatalog(focusFirstCard = true) {
   renderSkeletonGrid(grid, 10);
 
   try {
-    const items = await fetchMovies(state.sourceId, state.page, state.filters);
+    const { items, usedFallback, resolvedSourceId } = await fetchMovies(state.sourceId, state.page, state.filters);
+    if (usedFallback && API_SOURCES[resolvedSourceId]) {
+      banner.classList.remove("hidden", "error");
+      banner.textContent = `Nguồn đang chọn tạm lỗi/chậm, đã tự chuyển sang ${API_SOURCES[resolvedSourceId].name}.`;
+    }
     renderMovieGrid(grid, items, true);
 
     if (focusFirstCard) {
@@ -288,7 +292,11 @@ async function openMovieDetail(slug) {
   document.getElementById("detail-servers").innerHTML = "";
 
   try {
-    const detail = await fetchMovieDetail(state.sourceId, slug);
+    const titleHint = document.getElementById("spotlight-title")?.textContent || "";
+    const { detail, usedFallback, resolvedSourceId } = await fetchMovieDetail(state.sourceId, slug, titleHint);
+    if (usedFallback && API_SOURCES[resolvedSourceId]) {
+      player.showToast(`Tự lấy dữ liệu từ ${API_SOURCES[resolvedSourceId].name}`);
+    }
     state.currentDetail = detail;
     state.activeServerIdx = 0;
 
@@ -472,7 +480,11 @@ async function executeSearch(keyword) {
   setSidebarCollapsed(true);
 
   try {
-    const results = await searchMovies(state.sourceId, q);
+    const { items: results, usedFallback, resolvedSourceId } = await searchMovies(state.sourceId, q);
+    if (usedFallback && API_SOURCES[resolvedSourceId]) {
+      banner.classList.remove("hidden", "error");
+      banner.textContent = `Tìm kiếm qua nguồn dự phòng ${API_SOURCES[resolvedSourceId].name}.`;
+    }
     renderMovieGrid(grid, results, false);
     const first = grid.querySelector(".tv-focusable");
     if (first) focusElement(first);
@@ -787,8 +799,10 @@ function bindControls() {
           : !document.getElementById("detail-modal").classList.contains("hidden")
             ? document.getElementById("detail-modal")
             : mainEl;
-      const fallback = getFocusableElements(activeScope)[0];
-      if (fallback) focusElement(fallback, true);
+      if (isPointerLockedByKeyboard()) {
+        const fallback = getFocusableElements(activeScope)[0];
+        if (fallback) focusElement(fallback, true);
+      }
     }, 60);
   });
 }
